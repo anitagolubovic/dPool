@@ -1,0 +1,23 @@
+{
+  "folders": [
+    {
+      "name": "ugovori (hardhat)",
+      "path": "."
+    },
+    {
+      "name": "frontend (angular)",
+      "path": "frontend"
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "frontend": true
+    },
+    "[solidity]": {
+      "editor.formatOnSave": true
+    }
+  },
+  "extensions": {
+    "recommendations": ["angular.ng-template", "NomicFoundation.hardhat-solidity"]
+  }
+}

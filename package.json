@@ -1,0 +1,26 @@
+{
+  "name": "dpool---blokcein",
+  "version": "1.0.0",
+  "description": "",
+  "license": "ISC",
+  "author": "",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "node": "hardhat node",
+    "compile": "hardhat compile --build-profile production",
+    "deploy:local": "hardhat ignition deploy ignition/modules/DPool.ts --network localhost --reset",
+    "deploy:sepolia": "hardhat ignition deploy ignition/modules/DPool.ts --network sepolia",
+    "frontend": "npm --prefix frontend start",
+    "test": "hardhat test --build-profile production"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-ignition": "^3.1.8",
+    "@nomicfoundation/hardhat-toolbox-viem": "^5.0.7",
+    "@types/node": "^26.2.0",
+    "dotenv": "^17.4.2",
+    "hardhat": "^3.13.0",
+    "typescript": "^7.0.2",
+    "viem": "^2.55.16"
+  }
+}

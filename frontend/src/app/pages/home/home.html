@@ -1,0 +1,270 @@
+@if (error()) {
+<p class="alert alert-error">{{ error() }}</p>
+}
+
+
+<section class="card">
+  <div class="section-head">
+    <h2>Novo glasanje</h2>
+
+  </div>
+
+  @if (!wallet.isConnected()) {
+  <p class="alert alert-info">Poveži novčanik da bi kreirao glasanje.</p>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="submit()">
+    <label>
+      Tema
+      <input formControlName="topic" />
+    </label>
+    @if (messageFor('topic'); as message) {
+    <p class="field-error">{{ message }}</p>
+    }
+
+    <label>
+      Opis
+      <textarea formControlName="description"></textarea>
+    </label>
+
+    <label>
+      Predlozi
+      <textarea rows="4" formControlName="proposals"></textarea>
+    </label>
+    @if (messageFor('proposals'); as message) {
+    <p class="field-error">{{ message }}</p>
+    } @else {
+    <p class="hint">
+      Jedan predlog po redu, najmanje dva različita.
+      @if (countOf('proposals') > 0) {
+      Uneto: {{ countOf('proposals') }}.
+      }
+    </p>
+    }
+
+    <label>
+      Trajanje u danima
+      <input type="number" min="1" max="30" formControlName="durationDays" />
+    </label>
+    @if (messageFor('durationDays'); as message) {
+    <p class="field-error">{{ message }}</p>
+    } 
+
+    <label class="inline">
+      <input type="checkbox" formControlName="organizerCanVote" />
+      I ja glasam u ovom glasanju
+    </label>
+    
+
+    <label>
+      Glasači
+      <textarea rows="3" formControlName="voters" ></textarea>
+    </label>
+    @if (messageFor('voters'); as message) {
+    <p class="field-error">{{ message }}</p>
+    } @else {
+    <p class="hint">
+      Adrese koje dobijaju pravo glasa, jedna po redu. Mogu se dodati i naknadno dok glasanje traje.
+      @if (countOf('voters') > 0) {
+      Uneto: {{ countOf('voters') }}.
+      }
+    </p>
+    }
+
+    <p style="margin-top: 1.1rem">
+      <button class="primary" type="submit" [disabled]="form.invalid || busy() || !wallet.isConnected()">
+        {{ busy() ? 'Kreiranje u toku…' : 'Kreiraj glasanje' }}
+      </button>
+      @if (busy()) {
+      <span class="muted"> Potvrdi transakciju u novčaniku.</span>
+      }
+    </p>
+  </form>
+</section>
+
+
+@if (wallet.isConnected()) {
+<section class="card">
+  <div class="section-head">
+    <h2>Moja glasanja ({{ mine().length }})</h2>
+  </div>
+
+  @if (mine().length === 0) {
+  <p class="empty">Nemaš pravo glasa ni u jednom glasanju.</p>
+  } @else {
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Tema</th>
+          <th>Organizator</th>
+          <th>Stanje</th>
+          <th>Ističe</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (b of mine(); track b.address) {
+        <tr>
+          <td>{{ b.topic }}</td>
+          <td class="mono">
+            {{ short(b.organizer) }}
+            @if (wallet.isMe(b.organizer)) {
+            <span class="badge badge-you">ti</span>
+            }
+          </td>
+          <td>{{ stateLabel(b.state) }}</td>
+          <td>{{ date(b.deadline) }}</td>
+          <td><a [routerLink]="['/glasanje', b.address]">otvori →</a></td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</section>
+}
+
+
+<section class="card">
+  <div class="section-head">
+    <h2>Aktivna glasanja ({{ active().length }})</h2>
+    <button class="small" (click)="load()">Osveži</button>
+  </div>
+
+  @if (active().length === 0) {
+  <p class="empty">Trenutno nema aktivnih glasanja.</p>
+  } @else {
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Tema</th>
+          <th>Organizator</th>
+          <th>Ističe</th>
+          <th>Glasova</th>
+          <th>Trenutno vodi</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (b of active(); track b.address) {
+        @let l = leaderFor(b.address);
+        <tr>
+          <td>{{ b.topic }}</td>
+          <td class="mono">
+            {{ short(b.organizer) }}
+            @if (wallet.isMe(b.organizer)) {
+            <span class="badge badge-you">ti</span>
+            }
+          </td>
+          <td>{{ date(b.deadline) }}</td>
+          <td>{{ b.totalVotes }}</td>
+          <td>
+            @if (l && l.proposal && !l.tied) {
+            <strong>{{ l.proposal.name }}</strong>
+            <span class="muted"> ({{ l.proposal.voteCount }})</span>
+            } @else if (l && l.tied) {
+            <span class="muted">nerešeno</span>
+            } @else {
+            <span class="muted">bez glasova</span>
+            }
+          </td>
+          <td><a [routerLink]="['/glasanje', b.address]">otvori →</a></td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</section>
+
+
+<section class="card">
+  <h2>Protekla glasanja ({{ past().length }})</h2>
+
+  @if (past().length === 0) {
+  <p class="empty">Nijedno glasanje još nije završeno.</p>
+  } @else {
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Tema</th>
+          <th>Pobednik</th>
+          <th>Glasova</th>
+          <th>Završeno</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (b of past(); track b.address) {
+        @let r = resultFor(b.address);
+        <tr>
+          <td>{{ b.topic }}</td>
+          <td>
+            @if (r && r.winner) {
+            <strong>{{ r.winner }}</strong>
+            } @else if (r && r.totalVotes > 0) {
+            
+            <span class="muted">nerešeno</span>
+            } @else {
+            <span class="muted">bez glasova</span>
+            }
+          </td>
+          <td>{{ r ? r.winningVotes + ' / ' + r.totalVotes : '-' }}</td>
+          <td>{{ date(b.deadline) }}</td>
+          <td><a [routerLink]="['/glasanje', b.address]">rezultati →</a></td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</section>
+
+
+<section class="card">
+  <div class="section-head">
+    <h2>Ocene organizatora</h2>
+    <span class="muted">ocenjuju samo glasači završenih glasanja</span>
+  </div>
+
+  @if (organizers().length === 0) {
+  <p class="empty">Još nema organizatora.</p>
+  } @else {
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Adresa</th>
+          <th>Prosečna ocena</th>
+          <th>Broj ocena</th>
+          <th>Kreiranih glasanja</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (o of organizers(); track o.address) {
+        <tr>
+          <td class="mono">
+            {{ short(o.address) }}
+            @if (wallet.isMe(o.address)) {
+            <span class="badge badge-you">ti</span>
+            }
+          </td>
+          <td>
+            @if (hasRatings(o)) {
+            <strong>{{ average(o.averageRating) }}</strong> / 5
+            } @else {
+            <span class="muted">nema ocena</span>
+            }
+          </td>
+          <td>{{ o.totalRatings }}</td>
+          <td>{{ o.ballotsCount }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</section>

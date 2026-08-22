@@ -1,0 +1,29 @@
+<header class="topbar">
+  <div class="topbar-inner">
+    <h1><a routerLink="/">dPool</a></h1>
+    <span class="muted">decentralizovana glasanja</span>
+
+    <span class="spacer"></span>
+
+    @if (wallet.isConnected()) {
+      @if (wallet.isWrongNetwork()) {
+        <button class="danger small" (click)="wallet.switchNetwork()">
+          Pogrešna mreža — prebaci na {{ chainName }}
+        </button>
+      } @else {
+        <span class="badge badge-active">{{ chainName }}</span>
+      }
+      <span class="badge badge-you mono">{{ shortAccount() }}</span>
+    } @else {
+      <button class="primary" (click)="wallet.connect()">Poveži novčanik</button>
+    }
+  </div>
+</header>
+
+<div class="container">
+  @if (wallet.error()) {
+    <p class="alert alert-error">{{ wallet.error() }}</p>
+  }
+
+  <router-outlet />
+</div>

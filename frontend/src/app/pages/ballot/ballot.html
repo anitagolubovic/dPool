@@ -1,0 +1,308 @@
+<p><a routerLink="/">← Sva glasanja</a></p>
+
+@if (error()) {
+  <p class="alert alert-error">{{ error() }}</p>
+}
+@if (notice()) {
+  <p class="alert alert-ok">{{ notice() }}</p>
+}
+
+@let b = ballot();
+@if (!b) {
+  <p class="empty">Učitavanje sa blockchain-a…</p>
+} @else {
+  <section class="card">
+    <div class="section-head">
+      <h2>
+        {{ b.topic }}
+        @if (isEnded()) {
+          <span class="badge badge-ended">završeno</span>
+        } @else {
+          <span class="badge badge-active">u toku</span>
+        }
+      </h2>
+      <button class="small" (click)="load()">Osveži</button>
+    </div>
+
+    @if (b.description) {
+      <p style="white-space: pre-wrap">{{ b.description }}</p>
+    }
+
+    <div class="table-wrap">
+      <table class="details">
+        <tbody>
+          <tr>
+            <th>Organizator</th>
+            <td class="mono">
+              {{ b.organizer }}
+              @if (isOrganizer()) {
+                <span class="badge badge-you">ti</span>
+              }
+            </td>
+          </tr>
+          <tr>
+            <th>{{ isEnded() ? 'Završeno' : 'Ističe' }}</th>
+            <td>{{ date(b.deadline) }}</td>
+          </tr>
+          <tr>
+            <th>Glasalo</th>
+            <td>
+              {{ b.votedCount }} od {{ b.votersCount }} sa pravom glasa
+              <span class="muted">(ukupna težina glasova: {{ b.totalVotes }})</span>
+            </td>
+          </tr>
+          <tr>
+            <th>Organizator glasa</th>
+            <td>{{ b.organizerCanVote ? 'da' : 'ne' }}</td>
+          </tr>
+          <tr>
+            <th>Adresa ugovora</th>
+            <td class="mono">{{ b.address }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    @if (!isEnded()) {
+      <p class="hint">
+        Glasanje se zatvara automatski čim svi sa spiska glasaju, ili kada istekne rok.
+      </p>
+    }
+  </section>
+
+  <section class="card">
+    <h2>{{ isEnded() ? 'Konačni rezultati' : 'Rezultati uživo' }}</h2>
+
+  
+
+    @if (!hasAnyVote) {
+      @if (isEnded()) {
+        <p class="alert alert-warn">Nijedan glas nije dat — glasanje nema pobednika.</p>
+      } @else {
+        <p class="alert alert-info">Još niko nije glasao.</p>
+      }
+    } @else if (isTied) {
+      @if (isEnded()) {
+        <p class="alert alert-warn">
+          Nerešeno 
+        </p>
+      } 
+    }
+
+    @for (p of proposals(); track p.index) {
+      <div class="result">
+        <div class="result-head">
+          <span>
+            {{ p.name }}
+            @if (isWinner(p)) {
+              <span class="badge badge-active">pobednik</span>
+            } @else if (isTiedFor(p)) {
+              <span class="badge badge-ended">nerešeno</span>
+            } @else if (isLeading(p)) {
+              <span class="badge badge-active">trenutno vodi</span>
+            }
+          </span>
+          <span class="muted">{{ p.voteCount }} ({{ percentage(p) }}%)</span>
+        </div>
+        <div class="bar" [class.win]="isWinner(p) || isLeading(p)">
+          <span [style.width.%]="percentage(p)"></span>
+        </div>
+      </div>
+    }
+  </section>
+
+  @if (!isEnded()) {
+    <section class="card">
+      <h2>Glasanje</h2>
+
+      @if (!wallet.isConnected()) {
+        <p class="alert alert-info">Poveži novčanik da bi glasao.</p>
+      } @else if (!hasRightToVote) {
+        <p class="alert alert-info">
+          Ova adresa nema pravo glasa u ovom glasanju — organizator ti ga mora dodeliti.
+        </p>
+      } @else if (hasVoted) {
+        @if (hasDelegated) {
+          <p class="alert alert-ok">
+            Glas si delegirao adresi <span class="mono">{{ voter()?.delegateTo }}</span>
+          </p>
+        } @else {
+          <p class="alert alert-ok">
+            Glasao si za <strong>{{ myChoice()?.name }}</strong
+            >. Glas se ne može promeniti.
+          </p>
+        }
+      } @else {
+        <p class="muted">
+          Težina tvog glasa: <strong>{{ voter()?.weight }}</strong>
+          @if (hasDelegatedWeight) {
+            (uključuje glasove koje su ti drugi delegirali)
+          }
+        </p>
+
+        <form [formGroup]="voteForm" (ngSubmit)="vote()">
+          @for (p of proposals(); track p.index) {
+            <label class="choice">
+              <input type="radio" formControlName="proposal" [value]="p.index" />
+              {{ p.name }}
+            </label>
+          }
+          @if (messageFor(voteForm.controls.proposal); as message) {
+            <p class="field-error">Izaberi predlog za koji glasaš.</p>
+          }
+          <p style="margin-top: 0.9rem">
+            <button class="primary" type="submit" [disabled]="busy()">
+              {{ busy() ? 'Slanje…' : 'Glasaj' }}
+            </button>
+          </p>
+        </form>
+
+        <h3 style="margin-top: 1.25rem">Ili delegiraj svoj glas</h3>
+        <p class="hint">
+          Glas prelazi na izabranu adresu. Ako je ona već glasala, tvoja težina se odmah dodaje
+          njenom predlogu. Delegiranje se ne može opozvati.
+        </p>
+        <form [formGroup]="delegateForm" (ngSubmit)="delegate()">
+          <label>
+            Adresa
+            <input class="mono" formControlName="to" placeholder="0x…" />
+          </label>
+          @if (messageFor(delegateForm.controls.to); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+          <p style="margin-top: 0.7rem">
+            <button type="submit" [disabled]="busy()">Delegiraj</button>
+          </p>
+        </form>
+      }
+    </section>
+  }
+
+  @if (isOrganizer()) {
+    <section class="card">
+      <h2>Administracija</h2>
+
+      @if (!isEnded()) {
+        <form [formGroup]="voterForm" (ngSubmit)="giveRight()">
+          <label>
+            Dodeli pravo glasa adresi
+            <input class="mono" formControlName="address" placeholder="0x…" />
+          </label>
+          @if (messageFor(voterForm.controls.address); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+          <p style="margin-top: 0.7rem">
+            <button type="submit" [disabled]="busy()">Dodeli</button>
+          </p>
+        </form>
+      } @else if (!b.finalized) {
+        <p class="muted">Rok je istekao, ali rezultat još nije upisan u ugovor.</p>
+        <button class="primary" (click)="finalize()" [disabled]="busy()">Fiksiraj rezultat</button>
+      } @else {
+        <p class="muted">Glasanje je završeno, rezultat je trajno upisan u ugovor.</p>
+      }
+    </section>
+  } @else if (isEnded() && !b.finalized && wallet.isConnected()) {
+    <section class="card">
+      <p class="muted">
+        Rok je istekao, a rezultat još nije upisan u ugovor. To može da uradi bilo ko.
+      </p>
+      <button class="primary" (click)="finalize()" [disabled]="busy()">Fiksiraj rezultat</button>
+    </section>
+  }
+
+  <section class="card">
+    <h2>Spisak sa pravom glasa</h2>
+   
+
+    @if (grantsError()) {
+      <p class="alert alert-warn">Spisak nije učitan: {{ grantsError() }}</p>
+    } @else if (grants().length === 0 && !b.organizerCanVote) {
+      <p class="alert alert-info">Nijedna adresa još nema pravo glasa.</p>
+    } @else {
+      <div class="table-wrap">
+        <table class="details">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Adresa</th>
+              <th>Dodeljeno</th>
+            </tr>
+          </thead>
+          <tbody>
+           
+            @if (b.organizerCanVote) {
+              <tr>
+                <td>1</td>
+                <td class="mono">
+                  {{ b.organizer }}
+                  <span class="badge badge-you" style="background: transparent">organizator</span>
+                  @if (isOrganizer()) {
+                    <span class="badge badge-you">ti</span>
+                  }
+                </td>
+                <td class="muted">pri kreiranju glasanja</td>
+              </tr>
+            }
+            @for (g of grants(); track g.address) {
+              <tr>
+                <td>{{ $index + (b.organizerCanVote ? 2 : 1) }}</td>
+                <td class="mono">
+                  {{ g.address }}
+                  @if (wallet.isMe(g.address)) {
+                    <span class="badge badge-you">ti</span>
+                  }
+                </td>
+                <td>{{ date(g.timestamp) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Ocena organizatora</h2>
+
+    @let o = organizer();
+    @if (o) {
+      <p class="muted">
+        Prosek kroz sva glasanja:
+        @if (organizerHasRatings) {
+          <strong>{{ average(o.averageRating) }}</strong> / 5 iz {{ o.totalRatings }} ocena
+        } @else {
+          još nema ocena
+        }
+      </p>
+    }
+
+    @let v = voter();
+    @if (!wallet.isConnected()) {
+      <p class="hint">Poveži novčanik da bi ocenio organizatora.</p>
+    } @else if (isOrganizer()) {
+      <p class="alert alert-info">Organizator ne može da oceni samog sebe.</p>
+    } @else if (!isEnded()) {
+      <p class="hint">Ocenjivanje je moguće tek kada se glasanje završi.</p>
+    } @else if (v && v.hasRated) {
+      <p class="alert alert-ok">Ocenio si organizatora ocenom {{ v.myRating }} / 5.</p>
+    } @else if (!hasVoted) {
+      <p class="alert alert-info">
+        Organizatora mogu da ocene samo oni koji su glasali ili delegirali svoj glas.
+      </p>
+    } @else {
+      <form [formGroup]="ratingForm" (ngSubmit)="rate()">
+        <label>
+          Ocena od 1 do 5
+          <input type="number" min="1" max="5" formControlName="rating" />
+        </label>
+        @if (messageFor(ratingForm.controls.rating); as message) {
+          <p class="field-error">{{ message }}</p>
+        }
+        <p style="margin-top: 0.7rem">
+          <button class="primary" type="submit" [disabled]="busy()">Pošalji ocenu</button>
+        </p>
+      </form>
+    }
+  </section>
+}
