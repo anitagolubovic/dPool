@@ -1,7 +1,7 @@
 pokretanje:
 frontend -> npm run frontend
 hardhat lokalni node -> npm run node
-ukoliko nema deployovanog ugovora: npm run setup:local
+deploy -> npm run deploy:local
 
 npm install
 
